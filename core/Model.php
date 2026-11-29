@@ -1,48 +1,39 @@
 <?php
-require_once __DIR__ . '/Database.php';
-
 abstract class Model
 {
     protected PDO $db;
-    protected string $tabel;          
-    protected string $kunciUtama = 'id';
-
     public function __construct()
     {
-        $this->db = Database::connect();
+        $this->db = Database::pdo();
     }
-
-    public function semua(): array
+    protected function all(string $sql, array $p = []): array
     {
-        return $this->db->query("SELECT * FROM {$this->tabel}")->fetchAll();
+        $s = $this->db->prepare($sql);
+        $s->execute($p);
+        return $s->fetchAll();
     }
-
-    public function cariById($id): ?array
+    protected function one(string $sql, array $p = []): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM {$this->tabel} WHERE {$this->kunciUtama} = ?");
-        $stmt->execute([$id]);
-        return $stmt->fetch() ?: null;
+        $s = $this->db->prepare($sql);
+        $s->execute($p);
+        $r = $s->fetch();
+        return $r ?: null;
     }
-
-    public function tambah(array $data): int
+    protected function val(string $sql, array $p = [])
     {
-        $kolom  = implode(', ', array_keys($data));
-        $tanda  = implode(', ', array_fill(0, count($data), '?'));
-        $stmt   = $this->db->prepare("INSERT INTO {$this->tabel} ($kolom) VALUES ($tanda)");
-        $stmt->execute(array_values($data));
-        return (int) $this->db->lastInsertId();
+        $s = $this->db->prepare($sql);
+        $s->execute($p);
+        return $s->fetchColumn();
     }
-
-    public function ubah($id, array $data): bool
+    protected function run(string $sql, array $p = []): int
     {
-        $set  = implode(', ', array_map(fn($k) => "$k = ?", array_keys($data)));
-        $stmt = $this->db->prepare("UPDATE {$this->tabel} SET $set WHERE {$this->kunciUtama} = ?");
-        return $stmt->execute([...array_values($data), $id]);
+        $s = $this->db->prepare($sql);
+        $s->execute($p);
+        return $s->rowCount();
     }
-
-    public function hapus($id): bool
+    protected function insert(string $sql, array $p = []): int
     {
-        $stmt = $this->db->prepare("DELETE FROM {$this->tabel} WHERE {$this->kunciUtama} = ?");
-        return $stmt->execute([$id]);
+        $this->run($sql, $p);
+        return (int)$this->db->lastInsertId();
     }
 }

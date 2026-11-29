@@ -1,0 +1,92 @@
+<?php
+class App
+{
+    private array $routes = [
+        // Auth
+        ['GET',  '',                 'AuthController@peran'],
+        ['GET',  'login/penumpang',  'AuthController@loginPenumpang'],
+        ['POST', 'login/penumpang',  'AuthController@prosesLoginPenumpang'],
+        ['GET',  'login/driver',     'AuthController@loginDriver'],
+        ['POST', 'login/driver',     'AuthController@prosesLoginDriver'],
+        ['GET',  'daftar',           'AuthController@daftar'],
+        ['POST', 'daftar',           'AuthController@prosesDaftar'],
+        ['POST', 'keluar',           'AuthController@keluar'],
+        // Penumpang
+        ['GET',  'penumpang',                         'PenumpangController@beranda'],
+        ['GET',  'penumpang/pesan',                   'PenumpangController@pesan'],
+        ['POST', 'penumpang/pesan',                   'PenumpangController@simpanPesanan'],
+        ['GET',  'penumpang/pesanan/{id}',            'PenumpangController@pesanan'],
+        ['POST', 'penumpang/pesanan/{id}/batal',      'PenumpangController@batal'],
+        ['POST', 'penumpang/pesanan/{id}/ulasan',     'PenumpangController@ulasan'],
+        ['POST', 'penumpang/penawaran/{id}/terima',   'PenumpangController@terimaPenawaran'],
+        ['POST', 'penumpang/penawaran/{id}/tolak',    'PenumpangController@tolakPenawaran'],
+        ['GET',  'penumpang/penawaran/{id}/baru',     'PenumpangController@formTawarBalik'],
+        ['POST', 'penumpang/penawaran/{id}/baru',     'PenumpangController@kirimTawarBalik'],
+        ['GET',  'penumpang/riwayat',                 'PenumpangController@riwayat'],
+        ['GET',  'penumpang/bantuan',                 'PenumpangController@bantuan'],
+        // Driver
+        ['GET',  'driver',                            'DriverController@beranda'],
+        ['POST', 'driver/status',                     'DriverController@status'],
+        ['POST', 'driver/posisi',                     'DriverController@posisi'],
+        ['GET',  'driver/pesanan',                    'DriverController@daftarPesanan'],
+        ['GET',  'driver/pesanan/{id}',               'DriverController@pesanan'],
+        ['POST', 'driver/pesanan/{id}/terima',        'DriverController@terima'],
+        ['POST', 'driver/pesanan/{id}/abaikan',       'DriverController@abaikan'],
+        ['GET',  'driver/pesanan/{id}/tawar',         'DriverController@formTawar'],
+        ['POST', 'driver/pesanan/{id}/tawar',         'DriverController@kirimTawar'],
+        ['POST', 'driver/pesanan/{id}/tiba',          'DriverController@tiba'],
+        ['POST', 'driver/pesanan/{id}/selesai',       'DriverController@selesai'],
+        ['POST', 'driver/pesanan/{id}/ulasan',        'DriverController@ulasan'],
+        ['POST', 'driver/penawaran/{id}/sepakat',     'DriverController@sepakat'],
+        ['GET',  'driver/riwayat',                    'DriverController@riwayat'],
+        ['GET',  'driver/saldo',                      'DriverController@saldo'],
+        ['POST', 'driver/saldo/tarik',                'DriverController@tarik'],
+        // API polling
+        ['GET',  'api/pesanan/{id}/sig',              'ApiController@pesananSig'],
+        ['GET',  'api/driver/sig',                    'ApiController@driverSig'],
+    ];
+
+    public function run(): void
+    {
+        $path = rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+        if (BASE_URL !== '' && strpos($path, BASE_URL) === 0) {
+            $path = substr($path, strlen(BASE_URL));
+        }
+        $path   = trim(preg_replace('#^/public#', '', $path), '/');
+        $method = $_SERVER['REQUEST_METHOD'];
+
+        foreach ($this->routes as [$m, $pattern, $handler]) {
+            if ($m !== $method) {
+                continue;
+            }
+            $re = '#^' . preg_replace('#\{\w+\}#', '(\d+)', $pattern) . '$#';
+            if (preg_match($re, $path, $match)) {
+                array_shift($match);
+                if ($method === 'POST') {
+                    $this->cekCsrf();
+                }
+                [$class, $action] = explode('@', $handler);
+                try {
+                    (new $class())->$action(...array_map('intval', $match));
+                } catch (PDOException $ex) {
+                    http_response_code(500);
+                    (new ErrorController())->galat('Terjadi kesalahan pada database. Periksa konfigurasi di config/config.php.');
+                }
+                return;
+            }
+        }
+        http_response_code(404);
+        (new ErrorController())->galat('Halaman tidak ditemukan.');
+    }
+
+    private function cekCsrf(): void
+    {
+        $token = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+        $sesi = (string)($_SESSION['csrf'] ?? '');
+        if ($sesi === '' || !hash_equals($sesi, (string)$token)) {
+            http_response_code(419);
+            (new ErrorController())->galat('Sesi formulir kedaluwarsa. Muat ulang halaman lalu coba lagi.');
+            exit;
+        }
+    }
+}
