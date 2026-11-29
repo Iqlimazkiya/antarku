@@ -1,63 +1,54 @@
-# Antarku: Perjalanan Lebih Dekat
+# ANTARKU — Aplikasi Pemesanan Mobil dengan Negosiasi Tarif
 
-Aplikasi ride-hailing roda empat berbasis web dengan sistem tawar-menawar harga (bidding). Proyek Evaluasi Akhir Semester mata kuliah Manajemen Proyek, Kelompok 3, Jurusan Informatika, UPN "Veteran" Jawa Timur.
+Website PHP Native (arsitektur MVC, tanpa framework) dengan peta Leaflet.js dan database MySQL/MariaDB `dbAntarku`.
 
-## Teknologi
+## Kebutuhan
+- PHP 8.0+ (ekstensi PDO MySQL), MySQL 5.7+ / MariaDB 10.4+
+- Apache dengan `mod_rewrite` (XAMPP sudah termasuk). Koneksi internet untuk peta (tile OpenStreetMap), pencarian lokasi (Nominatim), dan rute (OSRM).
 
-- PHP Native (tanpa framework), pola MVC
-- MySQL (phpMyAdmin)
-- Leaflet.js + OpenStreetMap
-- HTML5, CSS3, JavaScript, AJAX
-- XAMPP, Git, GitHub
+## Pemasangan (XAMPP)
+1. Salin folder `antarku` ke `C:\xampp\htdocs\`.
+2. Buka phpMyAdmin → tab **Import** → pilih `database/dbAntarku.sql` → **Import**. Database `dbAntarku` terbuat otomatis.
+3. Cek `config/config.php` (host, user, password database; titik awal peta).
+4. Buka `http://localhost/antarku/`.
 
-## Cara Menjalankan
+Tanpa Apache: `php -S localhost:8000 -t public` lalu buka `http://localhost:8000`.
 
-1. Clone repositori ke `htdocs`:
-   ```
-   git clone https://github.com/Iqlimazkiya/antarku.git
-   ```
-2. Jalankan Apache dan MySQL di XAMPP.
-3. Buat database `antarku` di phpMyAdmin, lalu impor `database/antarku.sql`.
-4. Salin `config/database.example.php` menjadi `config/database.php`, lalu sesuaikan isinya.
-5. Buka `http://localhost/antarku/public/` di peramban.
+## Akun contoh (password semuanya `password123`)
+| Peran | Login |
+|---|---|
+| Penumpang | `nadia.putri@example.com` atau `081234567801` |
+| Penumpang | `raka.pratama@example.com`, `dewi.lestari@example.com` |
+| Driver | ID Driver `DR-SBY-0001` (Budi Santoso) |
 
-## Struktur Folder
+## Mencoba alur negosiasi
+Buka dua jendela berbeda (mis. satu biasa, satu mode incognito) agar dua sesi login tidak bertabrakan.
+1. Penumpang: **Pesan** → isi jemput dan tujuan (cari atau ketuk peta) → tawar tarif → **Cari driver**.
+2. Driver: **Mulai online** → **Lihat pesanan masuk** → **Terima** atau **Tawarkan harga lain**.
+3. Penumpang menerima, menolak, atau mengajukan harga baru. Halaman diperbarui otomatis (polling 4 detik).
+4. Setelah harga disepakati: driver **Saya sudah tiba** → **Selesaikan perjalanan**. Pembayaran, pendapatan, dan komisi 10% tercatat otomatis, lalu kedua pihak bisa saling menilai.
 
-| Folder             | Fungsi                                         |
-| ------------------ | ---------------------------------------------- |
-| `app/controllers/` | Logika alur fitur (`api/` untuk endpoint JSON) |
-| `app/models/`      | Akses data MySQL                               |
-| `app/views/`       | Tampilan halaman                               |
-| `app/middleware/`  | Cek login dan peran                            |
-| `app/helpers/`     | Fungsi bantu (format rupiah, jarak haversine)  |
-| `core/`            | Router, Controller, Model, Database, Session   |
-| `routes/`          | Daftar rute URL                                |
-| `config/`          | Pengaturan aplikasi, database, dan peta        |
-| `public/`          | Front controller dan aset statis               |
-| `database/`        | Skema SQL dan ERD                              |
-| `storage/`         | Log dan berkas unggahan                        |
-| `docs/`            | Charter, mockup, wawancara, panduan            |
-| `tests/`           | Kasus uji black-box dan laporan bug            |
+## Struktur folder
+```
+antarku/
+├── .htaccess, public/.htaccess   # rewrite ke front controller
+├── config/config.php             # konfigurasi database & aplikasi
+├── database/dbAntarku.sql        # skema + data contoh
+├── public/                       # satu-satunya folder yang diakses web
+│   ├── index.php                 # front controller
+│   └── assets/ (css, js, img)
+└── app/
+    ├── core/         # App (router), Controller, Model, Database, helpers
+    ├── controllers/  # Auth, Penumpang, Driver, Api, Error
+    ├── models/       # User, Penumpang, Driver, Pesanan, Penawaran, Ulasan, Saldo, Layanan
+    └── views/        # layouts, partials, auth, penumpang, driver
+```
 
-## Alur Kerja Git
+## Keamanan yang sudah diterapkan
+Prepared statement PDO, `password_hash`, token CSRF pada semua POST, regenerasi ID sesi saat login, escaping output (`e()`), pembatasan akses per peran, dan transaksi database untuk penyepakatan harga serta penyelesaian perjalanan.
+Belum ada pembatasan percobaan login dan antarmuka admin (driver didaftarkan lewat database).
 
-- `main`: versi utama yang stabil.
-- Setiap anggota bekerja di branch atas namanya sendiri.
-- Sebelum mulai kerja: `git pull origin main` ke branch sendiri.
-- Setelah selesai: push ke branch sendiri, lalu buat Pull Request ke `main`.
-- Pesan commit singkat dan jelas, misalnya `Tambah halaman login`.
-
-## Anggota
-
-| Nama                        | Peran                  | Branch       |
-| --------------------------- | ---------------------- | ------------ |
-| Annette Subiono             | Project Manager        | `annette`    |
-| Iqlima Noura Azkiya         | System Analyst         | `iqlima`     |
-| Vania Ulayya Rihadatul A    | UI/UX Designer         | `vania`      |
-| (Database Administrator)    | Database Administrator | -            |
-| Ellysabeth Joanita Putri K  | Backend Developer 1    | `ellysabeth` |
-| Angeline Riendra Tatipang   | Backend Developer 2    | `angeline`   |
-| Eva Salsabilla              | Frontend Developer 1   | `eva`        |
-| Paulenta Silvania Silitonga | Frontend Developer 2   | `paulenta`   |
-| Abel Dwi Rahmawati. S       | Quality Assurance      | `abel`       |
-| Regina Caeli Endyarni       | Technical Writer       | `regina`     |
+## Catatan
+- Tarif rekomendasi = `tarif_dasar + jarak × tarif_per_km` dari tabel `jenis_layanan`.
+- Pesanan tanpa driver dibatalkan otomatis setelah 15 menit (`config.php`).
+- Server publik OSRM dan Nominatim cocok untuk pengembangan. Untuk produksi, gunakan layanan sendiri atau berbayar.
