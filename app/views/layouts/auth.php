@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+    <title><?= e($title ?? 'ANTARKU') ?> · ANTARKU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
+</head>
+
+<body class="auth">
+    <main class="auth-card">
+        <img class="logo" src="<?= asset('img/logo.png') ?>" alt="ANTARKU — Perjalanan Lebih Dekat">
+        <?php if ($m = flash('error')): ?><div class="alert alert-error"><?= e($m) ?></div><?php endif ?>
+        <?php if ($m = flash('ok')): ?><div class="alert alert-ok"><?= e($m) ?></div><?php endif ?>
+        <?= $content ?>
+    </main>
+    <script src="<?= asset('js/app.js') ?>"></script>
+</body>
+
+</html>
