@@ -32,4 +32,15 @@ class Driver extends Model
     {
         $this->run("UPDATE driver SET lat_terakhir = ?, lng_terakhir = ? WHERE id_driver = ?", [$lat, $lng, $id]);
     }
+
+    public function onlineDrivers(): array
+    {
+        return $this->all("SELECT d.id_driver, d.lat_terakhir AS lat, d.lng_terakhir AS lng, u.nama, k.merek_model
+            FROM driver d
+            JOIN users u ON u.id_user = d.id_user
+            LEFT JOIN kendaraan k ON k.id_kendaraan = (SELECT id_kendaraan FROM kendaraan
+                WHERE id_driver = d.id_driver AND aktif = 1 ORDER BY id_kendaraan LIMIT 1)
+            WHERE d.status_online = 1 AND d.status_verifikasi = 'terverifikasi'
+                AND d.lat_terakhir IS NOT NULL AND d.lng_terakhir IS NOT NULL");
+    }
 }

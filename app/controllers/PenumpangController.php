@@ -15,6 +15,7 @@ class PenumpangController extends Controller
         }
         return $p;
     }
+
     private function petaPesanan(array $p): array
     {
         $m = [
@@ -30,41 +31,29 @@ class PenumpangController extends Controller
     public function beranda(): void
     {
         $this->guard('penumpang');
-        $m = new Pesanan();
-        $this->render('penumpang/beranda', [
-            'title' => 'Beranda',
-            'nav' => 'penumpang',
-            'active' => 'beranda',
-            'map' => true,
-            'mapData' => ['locate' => true],
-            'topTitle' => 'Halo, ' . nama_depan($_SESSION['nama']) . ' 👋',
-            'logout' => true,
-            'aktif' => $m->aktifPenumpang($this->pid()),
-            'terakhir' => $m->tujuanTerakhir($this->pid(), 3),
-        ]);
+        $this->pesan();
     }
 
     public function pesan(): void
     {
         $this->guard('penumpang');
-        if ($a = (new Pesanan())->aktifPenumpang($this->pid())) {
-            redirect('penumpang/pesanan/' . $a['id_pesanan']);
-        }
         $l = (new Layanan())->utama();
         $prefill = null;
         if (koordinat_valid($_GET['lat'] ?? null, $_GET['lng'] ?? null) && !empty($_GET['nama'])) {
             $prefill = ['nama' => (string)$_GET['nama'], 'lat' => (float)$_GET['lat'], 'lng' => (float)$_GET['lng']];
         }
+        $drivers = (new Driver())->onlineDrivers();
         $this->render('penumpang/pesan', [
-            'title' => 'Pemesanan',
-            'nav' => 'penumpang',
-            'active' => 'pesan',
-            'map' => true,
-            'l' => $l,
+            'title'   => 'Pesan Perjalanan',
+            'nav'     => 'penumpang',
+            'active'  => 'pesan',
+            'map'     => true,
+            'l'       => $l,
             'mapData' => [
-                'interactive' => true,
-                'prefillTujuan' => $prefill,
-                'layanan' => ['dasar' => (int)$l['tarif_dasar'], 'min' => (int)$l['tarif_per_km_min'], 'maks' => (int)$l['tarif_per_km_maks']]
+                'interactive'    => true,
+                'prefillTujuan'  => $prefill,
+                'layanan'        => ['dasar' => (int)$l['tarif_dasar'], 'min' => (int)$l['tarif_per_km_min'], 'maks' => (int)$l['tarif_per_km_maks']],
+                'drivers'        => $drivers
             ],
         ]);
     }
@@ -108,75 +97,27 @@ class PenumpangController extends Controller
         $metode = in_array($_POST['metode'] ?? '', ['tunai', 'non_tunai'], true) ? $_POST['metode'] : 'tunai';
 
         $id = $m->buat([
-            'id_penumpang' => $this->pid(),
-            'id_layanan' => (int)(new Layanan())->utama()['id_layanan'],
-            'jemput_nama' => $jn,
-            'jemput_lat' => $jl,
-            'jemput_lng' => $jg,
-            'tujuan_nama' => $tn,
-            'tujuan_lat' => $tl,
-            'tujuan_lng' => $tg,
-            'jarak_km' => round($jarak, 1),
-            'estimasi_menit' => $est,
-            'tawaran_awal' => $tawar,
+            'id_penumpang'      => $this->pid(),
+            'id_layanan'        => (int)(new Layanan())->utama()['id_layanan'],
+            'jemput_nama'       => $jn,
+            'jemput_lat'        => $jl,
+            'jemput_lng'        => $jg,
+            'tujuan_nama'       => $tn,
+            'tujuan_lat'        => $tl,
+            'tujuan_lng'        => $tg,
+            'jarak_km'          => round($jarak, 1),
+            'estimasi_menit'    => $est,
+            'tawaran_awal'      => $tawar,
             'metode_pembayaran' => $metode,
         ]);
-        redirect('penumpang/pesanan/' . $id);
+        flash('ok', 'Pesanan #' . $id . ' berhasil diajukan! Menunggu driver menerima.');
+        redirect('penumpang/pesan');
     }
 
     public function pesanan(int $id): void
     {
         $this->guard('penumpang');
-        $p = $this->milik($id);
-        $pm = new Pesanan();
-        $pw = new Penawaran();
-        $dr = new Driver();
-        $d = [
-            'title' => 'Pesanan',
-            'nav' => 'penumpang',
-            'active' => 'pesan',
-            'map' => true,
-            'p' => $p,
-            'mapData' => $this->petaPesanan($p),
-            'poll' => poll_tag('api/pesanan/' . $id . '/sig', $pm->sig($id)),
-            'tawaran' => [],
-            'menunggu' => [],
-            'driver' => null,
-            'sudahUlasan' => false
-        ];
-
-        $judul = [
-            'mencari_driver' => 'Mencari driver',
-            'negosiasi' => 'Negosiasi',
-            'menuju_jemput' => 'Perjalanan diterima',
-            'dalam_perjalanan' => 'Perjalanan aktif',
-            'selesai' => 'Perjalanan selesai',
-            'dibatalkan' => 'Pesanan dibatalkan'
-        ];
-        $d['topTitle'] = $judul[$p['status']] ?? 'Pesanan';
-
-        if (in_array($p['status'], ['mencari_driver', 'negosiasi'], true)) {
-            foreach ($pw->menunggu($id, 'driver') as $t) {
-                $t['driver'] = $dr->profil((int)$t['id_driver']);
-                $km = $t['driver']['lat_terakhir'] !== null
-                    ? jarak_km((float)$t['driver']['lat_terakhir'], (float)$t['driver']['lng_terakhir'], (float)$p['jemput_lat'], (float)$p['jemput_lng']) : null;
-                $t['eta'] = eta_menit($km);
-                $d['tawaran'][] = $t;
-            }
-            foreach ($pw->menunggu($id, 'penumpang') as $t) {
-                $t['driver'] = $dr->profil((int)$t['id_driver']);
-                $d['menunggu'][] = $t;
-            }
-        } elseif ($p['id_driver']) {
-            $d['driver'] = $dr->profil((int)$p['id_driver']);
-            if ($d['driver']['lat_terakhir'] !== null && $p['status'] === 'menuju_jemput') {
-                $d['eta'] = eta_menit(jarak_km((float)$d['driver']['lat_terakhir'], (float)$d['driver']['lng_terakhir'], (float)$p['jemput_lat'], (float)$p['jemput_lng']));
-            }
-            if ($p['status'] === 'selesai') {
-                $d['sudahUlasan'] = (new Ulasan())->sudahAda($id, (int)$_SESSION['user_id']);
-            }
-        }
-        $this->render('penumpang/pesanan', $d);
+        redirect('penumpang/pesan');
     }
 
     public function batal(int $id): void
@@ -191,7 +132,7 @@ class PenumpangController extends Controller
     {
         $this->guard('penumpang');
         $pw = new Penawaran();
-        $t = $pw->find($id);
+        $t  = $pw->find($id);
         if (!$t) {
             $this->back('penumpang', 'Penawaran tidak ditemukan.');
         }
@@ -212,7 +153,7 @@ class PenumpangController extends Controller
     {
         $this->guard('penumpang');
         $pw = new Penawaran();
-        $t = $pw->find($id);
+        $t  = $pw->find($id);
         if (!$t) {
             $this->back('penumpang', 'Penawaran tidak ditemukan.');
         }
@@ -235,15 +176,15 @@ class PenumpangController extends Controller
             $this->back('penumpang', 'Penawaran tidak berlaku lagi.');
         }
         $this->render('penumpang/tawar_balik', [
-            'title' => 'Penawaran baru',
+            'title'    => 'Penawaran baru',
             'topTitle' => 'Penawaran baru',
-            'nav' => 'penumpang',
-            'active' => 'pesan',
-            'map' => true,
-            'p' => $p,
-            't' => $t,
-            'drvT' => (new Driver())->profil((int)$t['id_driver']),
-            'mapData' => $this->petaPesanan($p),
+            'nav'      => 'penumpang',
+            'active'   => 'pesan',
+            'map'      => true,
+            'p'        => $p,
+            't'        => $t,
+            'drvT'     => (new Driver())->profil((int)$t['id_driver']),
+            'mapData'  => $this->petaPesanan($p),
         ]);
     }
 
@@ -251,7 +192,7 @@ class PenumpangController extends Controller
     {
         $this->guard('penumpang');
         $pw = new Penawaran();
-        $t = $pw->find($id);
+        $t  = $pw->find($id);
         if (!$t) {
             $this->back('penumpang', 'Penawaran tidak ditemukan.');
         }
@@ -260,7 +201,7 @@ class PenumpangController extends Controller
             $this->back('penumpang', 'Penawaran tidak berlaku lagi.');
         }
         $nominal = ke_int($_POST['nominal'] ?? '');
-        $min = (int)cfg('app.tawaran_min', 5000);
+        $min     = (int)cfg('app.tawaran_min', 5000);
         if ($nominal < $min || $nominal > 10000000) {
             $this->back('penumpang/penawaran/' . $id . '/baru', 'Tawaran minimal ' . rupiah($min) . '.');
         }
@@ -271,9 +212,9 @@ class PenumpangController extends Controller
     public function ulasan(int $id): void
     {
         $this->guard('penumpang');
-        $p = $this->milik($id);
+        $p    = $this->milik($id);
         $skor = (int)($_POST['skor'] ?? 0);
-        $uls = new Ulasan();
+        $uls  = new Ulasan();
         if ($p['status'] === 'selesai' && $p['user_driver'] && $skor >= 1 && $skor <= 5 && !$uls->sudahAda($id, (int)$_SESSION['user_id'])) {
             $uls->simpan($id, (int)$_SESSION['user_id'], (int)$p['user_driver'], $skor, potong(trim($_POST['komentar'] ?? ''), 255));
             flash('ok', 'Terima kasih atas penilaianmu.');
@@ -284,23 +225,12 @@ class PenumpangController extends Controller
     public function riwayat(): void
     {
         $this->guard('penumpang');
-        $f = in_array($_GET['filter'] ?? '', ['selesai', 'dibatalkan'], true) ? $_GET['filter'] : 'semua';
-        $m = new Pesanan();
-        $this->render('penumpang/riwayat', [
-            'title' => 'Riwayat',
-            'topTitle' => 'Riwayat',
-            'nav' => 'penumpang',
-            'active' => 'riwayat',
-            'filter' => $f,
-            'poll' => poll_tag('api/riwayat/sig', $m->sigPenumpang($this->pid())),
-            'daftar' => $m->riwayatPenumpang($this->pid(), $f),
-            'bulanIni' => $m->jumlahBulanIni($this->pid()),
-        ]);
+        redirect('penumpang/pesan');
     }
 
     public function bantuan(): void
     {
         $this->guard('penumpang');
-        $this->render('penumpang/bantuan', ['title' => 'Bantuan', 'topTitle' => 'Bantuan', 'nav' => 'penumpang', 'active' => 'bantuan']);
+        redirect('penumpang/pesan');
     }
 }

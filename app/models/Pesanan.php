@@ -165,8 +165,18 @@ class Pesanan extends Model
     public function riwayatPenumpang(int $idPenumpang, string $filter): array
     {
         $status = in_array($filter, ['selesai', 'dibatalkan'], true) ? "= '$filter'" : "IN ('selesai','dibatalkan')";
-        return $this->all("SELECT p.*, l.nama AS nama_layanan FROM pesanan p JOIN jenis_layanan l ON l.id_layanan = p.id_layanan
-            WHERE p.id_penumpang = ? AND p.status $status ORDER BY p.dibuat_pada DESC LIMIT 50", [$idPenumpang]);
+        return $this->all("SELECT p.*, l.nama AS nama_layanan,
+            COALESCE(k.merek_model, 'Toyota Avanza') AS tipe_kendaraan,
+            COALESCE(k.kapasitas, l.kapasitas, 4) AS kapasitas,
+            k.plat_nomor,
+            ud.nama AS nama_driver
+            FROM pesanan p
+            JOIN jenis_layanan l ON l.id_layanan = p.id_layanan
+            LEFT JOIN kendaraan k ON k.id_kendaraan = p.id_kendaraan
+            LEFT JOIN driver d ON d.id_driver = p.id_driver
+            LEFT JOIN users ud ON ud.id_user = d.id_user
+            WHERE p.id_penumpang = ? AND p.status $status
+            ORDER BY p.dibuat_pada DESC LIMIT 50", [$idPenumpang]);
     }
     public function jumlahBulanIni(int $idPenumpang): int
     {
