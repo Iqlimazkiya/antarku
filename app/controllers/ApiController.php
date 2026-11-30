@@ -23,4 +23,11 @@ class ApiController extends Controller
         }
         $this->json(['sig' => (new Pesanan())->sigDriver((int)$_SESSION['driver_id'])]);
     }
+    public function riwayatSig(): void
+    {
+        if (($_SESSION['role'] ?? '') !== 'penumpang') {
+            $this->json(['error' => 'unauthorized'], 401);
+        }
+        $this->json(['sig' => (new Pesanan())->sigPenumpang((int)$_SESSION['penumpang_id'])]);
+    }
 }

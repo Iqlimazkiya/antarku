@@ -208,4 +208,12 @@ class Pesanan extends Model
         $aktif = $this->aktifDriver($idDriver);
         return md5($buka . '|' . ($aktif['id_pesanan'] ?? 0) . ($aktif['status'] ?? ''));
     }
+
+    public function sigPenumpang(int $idPenumpang): string
+{
+    $this->kedaluwarsa();
+    $r = $this->one("SELECT CONCAT_WS('|', COUNT(*), COALESCE(SUM(CRC32(CONCAT_WS('|', id_pesanan, status, IFNULL(harga_disepakati, 0)))), 0)) AS s
+        FROM pesanan WHERE id_penumpang = ? AND status IN ('selesai','dibatalkan')", [$idPenumpang]);
+    return md5($r['s'] ?? '');
+}
 }

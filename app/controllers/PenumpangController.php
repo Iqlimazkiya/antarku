@@ -292,6 +292,7 @@ class PenumpangController extends Controller
             'nav' => 'penumpang',
             'active' => 'riwayat',
             'filter' => $f,
+            'poll' => poll_tag('api/riwayat/sig', $m->sigPenumpang($this->pid())),
             'daftar' => $m->riwayatPenumpang($this->pid(), $f),
             'bulanIni' => $m->jumlahBulanIni($this->pid()),
         ]);
